@@ -1119,6 +1119,10 @@ extern GType g_cocoa_notification_backend_get_type (void);
 extern GType _g_apple_network_monitor_get_type (void);
 #endif
 
+#ifdef __ANDROID__
+extern GType _g_android_network_monitor_get_type (void);
+#endif
+
 
 #ifdef G_PLATFORM_WIN32
 extern GType g_win32_notification_backend_get_type (void);
@@ -1388,6 +1392,9 @@ _g_io_modules_ensure_loaded (void)
 #endif
 #ifdef __APPLE__
       g_type_ensure (_g_apple_network_monitor_get_type ());
+#endif
+#ifdef __ANDROID__
+      g_type_ensure (_g_android_network_monitor_get_type ());
 #endif
 
 #ifdef G_OS_UNIX

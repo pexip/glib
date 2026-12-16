@@ -413,6 +413,16 @@ if host_system != 'windows'
     unix_sources += files('gapplenetworkmonitor.m')
   endif
 
+  if host_system == 'android'
+    # The Java half (PexipNetworkMonitor.java) is compiled into the
+    # application, see README-android.md.
+    unix_sources += files('gandroidnetworkmonitor.c')
+    gio_unix_include_headers += files('gandroidnetworkmonitor.h')
+    install_data('PexipNetworkMonitor.java',
+                 install_dir : glib_pkgdatadir / 'java' / 'com' / 'pexip' / 'glib',
+                 install_tag : 'devel')
+  endif
+
   if glib_have_cocoa
     settings_sources += files('gnextstepsettingsbackend.m')
     contenttype_sources += files('gcontenttype-osx.m')
