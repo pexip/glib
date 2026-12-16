@@ -50,6 +50,9 @@ typedef enum
  * round trips during initable_init(). Until the connection to
  * systemd-networkd is established, network-available is FALSE. If networkd
  * is unavailable or not authoritative, it falls back to the netlink backend.
+ * Otherwise networkd decides availability, and the watcher inherited from the
+ * netlink backend signals the configuration changes that leave it alone:
+ * addresses, routing rules, and gateway routes, default routes included.
  * can_reach() is inherited from the netlink parent and works in every
  * state. */
 struct _GNetworkMonitorSystemd
@@ -214,8 +217,9 @@ networkd_is_authoritative (GDBusProxy *proxy)
   return authoritative;
 }
 
-/* The netlink monitor emits network-changed on any default route change, not
- * only when availability flips; force_network_changed preserves that. */
+/* In fallback mode, the standalone netlink monitor emits network-changed for
+ * address, rule, and gateway-route changes. Forward that signal without
+ * starting the inherited watcher too, which would emit duplicates. */
 static void
 sync_properties_from_fallback (GNetworkMonitorSystemd *self,
                                gboolean                force_network_changed)
@@ -308,6 +312,16 @@ proxy_ready_cb (GObject      *source_object,
       self->signal_id = g_signal_connect (G_OBJECT (proxy), "g-properties-changed",
                                           G_CALLBACK (proxy_properties_changed_cb), self);
       self->proxy = g_steal_pointer (&proxy);
+      /* networkd stays routable while, for example, a second default route
+       * comes or goes: the inherited watcher signals such changes. It reads
+       * the current addresses from the main loop, so this does not block. */
+      if (!_g_network_monitor_netlink_set_config_monitoring (G_NETWORK_MONITOR_NETLINK (self),
+                                                             TRUE, &error))
+        {
+          g_debug ("GNetworkMonitorSystemd: could not monitor network configuration changes: %s",
+                   error->message);
+          g_clear_error (&error);
+        }
       sync_properties (self);
     }
 
@@ -322,6 +336,11 @@ g_network_monitor_systemd_initable_init (GInitable     *initable,
 {
   GNetworkMonitorSystemd *self = G_NETWORK_MONITOR_SYSTEMD (initable);
   GInitableIface *parent_iface;
+
+  /* The fallback monitor owns configuration-change monitoring unless
+   * systemd-networkd is confirmed authoritative. */
+  _g_network_monitor_netlink_set_config_monitoring (G_NETWORK_MONITOR_NETLINK (self),
+                                                    FALSE, NULL);
 
   /* Set up the netlink parent, which provides the route lookups used by
    * can_reach(). */

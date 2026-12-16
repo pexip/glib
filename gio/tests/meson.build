@@ -282,6 +282,21 @@ if have_dbus_daemon
   }
 endif
 
+# Runs the netlink network monitor against real kernel events in a private
+# network namespace
+if host_system == 'linux' and glib_conf.has('HAVE_NETLINK')
+  gio_tests += {
+    'network-monitor-netlink' : {
+      # Each overflow test waits several seconds for the monitor to
+      # resynchronize, which together takes longer than the default timeout,
+      # and than the slow one where the kernel supports multipath routes and
+      # policy routing, so that every test runs.
+      'suite' : ['slow'],
+      'timeout' : 180,
+    },
+  }
+endif
+
 #  Test programs buildable on UNIX only
 if host_machine.system() != 'windows'
   gio_tests += {
@@ -1189,7 +1204,7 @@ foreach test_name, extra_args : gio_tests
   )
 
   suite = ['gio'] + extra_args.get('suite', [])
-  timeout = suite.contains('slow') ? test_timeout_slow : test_timeout
+  timeout = extra_args.get('timeout', suite.contains('slow') ? test_timeout_slow : test_timeout)
   local_test_env = test_env
   depends = [extra_args.get('depends', []), gspawn_helpers]
 

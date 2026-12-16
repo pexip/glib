@@ -436,6 +436,7 @@ headers = [
   'libproc.h',
   'limits.h',
   'linux/netlink.h',
+  'linux/nexthop.h',
   'locale.h',
   'mach/mach_time.h',
   'memory.h',
