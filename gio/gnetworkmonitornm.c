@@ -166,7 +166,7 @@ nm_metered_to_bool (guint nm_metered)
     }
 }
 
-static void
+static gboolean
 sync_properties (GNetworkMonitorNM *nm,
                  gboolean           emit_signals)
 {
@@ -179,14 +179,14 @@ sync_properties (GNetworkMonitorNM *nm,
 
   v = g_dbus_proxy_get_cached_property (nm->priv->proxy, "State");
   if (!v)
-    return;
+    return FALSE;
 
   nm_state = g_variant_get_uint32 (v);
   g_variant_unref (v);
 
   v = g_dbus_proxy_get_cached_property (nm->priv->proxy, "Connectivity");
   if (!v)
-    return;
+    return FALSE;
 
   nm_connectivity = g_variant_get_uint32 (v);
   g_variant_unref (v);
@@ -234,7 +234,7 @@ sync_properties (GNetworkMonitorNM *nm,
       nm->priv->network_metered = new_network_metered;
       nm->priv->network_available = new_network_available;
       nm->priv->connectivity = new_connectivity;
-      return;
+      return FALSE;
     }
 
   gboolean changed = FALSE;
@@ -260,6 +260,8 @@ sync_properties (GNetworkMonitorNM *nm,
 
   if (changed)
     g_signal_emit_by_name (nm, "network-changed", new_network_available);
+
+  return changed;
 }
 
 static void
@@ -268,7 +270,20 @@ proxy_properties_changed_cb (GDBusProxy        *proxy,
                              GStrv              invalidated_properties,
                              GNetworkMonitorNM *nm)
 {
-  sync_properties (nm, TRUE);
+  GVariant *primary_connection;
+  gboolean primary_connection_changed;
+  gboolean properties_changed;
+
+  primary_connection = g_variant_lookup_value (changed_properties, "PrimaryConnection", NULL);
+  primary_connection_changed = (primary_connection != NULL ||
+                                (invalidated_properties != NULL &&
+                                 g_strv_contains ((const gchar * const *) invalidated_properties,
+                                                  "PrimaryConnection")));
+  g_clear_pointer (&primary_connection, g_variant_unref);
+
+  properties_changed = sync_properties (nm, TRUE);
+  if (primary_connection_changed && !properties_changed)
+    _g_network_monitor_netlink_queue_config_changed (G_NETWORK_MONITOR_NETLINK (nm));
 }
 
 static gboolean
