@@ -878,6 +878,9 @@ if cc.has_function('memalign', prefix: '#include <stdlib.h>\n#include <malloc.h>
   glib_conf.set('HAVE_MEMALIGN', 1)
 endif
 
+# Check pipe2() with its header so Apple's SDK availability attributes are
+# honoured by Meson's -Wl,-no_weak_imports check on older macOS/iOS targets.
+# _GNU_SOURCE is needed for the declaration on glibc and Bionic.
 if glib_conf.has('HAVE_UNISTD_H') and cc.has_function('pipe2', prefix : '#ifndef _GNU_SOURCE\n#define _GNU_SOURCE 1\n#endif\n#include <unistd.h>')
   glib_conf.set('HAVE_PIPE2', 1)
 endif
