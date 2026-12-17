@@ -770,7 +770,6 @@ functions = [
   'memmem',
   'mmap',
   'newlocale',
-  'pipe2',
   'poll',
   'prlimit',
   'readlink',
@@ -877,6 +876,10 @@ endif
 
 if cc.has_function('memalign', prefix: '#include <stdlib.h>\n#include <malloc.h>')
   glib_conf.set('HAVE_MEMALIGN', 1)
+endif
+
+if glib_conf.has('HAVE_UNISTD_H') and cc.has_function('pipe2', prefix : '#ifndef _GNU_SOURCE\n#define _GNU_SOURCE 1\n#endif\n#include <unistd.h>')
+  glib_conf.set('HAVE_PIPE2', 1)
 endif
 
 # For example on Openbsd, getservbyname_r() has a different signature.
